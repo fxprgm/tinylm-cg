@@ -34,7 +34,11 @@ error is 0.06 for logits of mean size 7.9. Greedy (temperature 0) stories follow
 one for about 45 tokens, then take their own path. The rest of the error is the int8 weight
 rounding; the attention formats make no difference (tried Q8-Q10 keys, Q12-Q13 values).
 
-## Speed (measured in the emulator, not yet on the calculator)
+## Speed
+
+**On the calculator: about 18 tokens/s** (the add-in's own running average, 2026-11-30).
+
+The rest of this section is what the emulator predicted.
 
 The bare-metal benchmark (below) counts SuperH instructions for a greedy story from
 "Once upon a time":
@@ -53,8 +57,11 @@ the real calculator), which would make it **about 15 tokens/s** (up to 40 at the
 
 The whole add-in on the real OS 3.60 in the emulator, at 70 M instructions/s, shows
 24.5 tokens/s at token 139 and 20.4 at token 248, screen update included. Scaled to
-45 M/s that is **13 to 16 tokens/s**, so drawing each token costs little. Flash wait states
-for the 266 KB of weights read per token are not modelled, so the calculator will tell.
+45 M/s that is 13 to 16 tokens/s, so drawing each token costs little. The calculator does
+better, about 18: at roughly 2.9 M instructions per token with the screen update, that is
+some 50 M instructions/s. This tight integer loop runs faster than the OS code that the
+45 M/s figure was measured on, and reading the 266 KB of weights from flash every token
+costs little.
 
 The matmul inner loop is 6 instructions per multiply-accumulate (`mov.w`, `mov.b`, `mul.l`,
 `sts`, `add`, `dt`/`bf.s`). The SH's `mac.w @Rm+,@Rn+` would do it in one, with the weights
