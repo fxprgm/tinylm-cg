@@ -5,6 +5,11 @@ A gint add-in for the Casio fx-CG50 that writes children's stories with Andrej K
 [tinyllamas](https://huggingface.co/karpathy/tinyllamas), MIT). You type the start of a
 story, it writes the rest one token at a time.
 
+![The start screen](docs/start.png) ![A story](docs/story.png)
+
+*Both screenshots are from the emulator of
+[hexbinoct/casio-cg50](https://github.com/hexbinoct/casio-cg50) running the real OS 3.60.*
+
 | | |
 |---|---|
 | Model | dim 64, 5 layers, 8 heads (4 KV heads), FFN 172, vocabulary 512, context 512 |
@@ -42,10 +47,14 @@ The bare-metal benchmark (below) counts SuperH instructions for a greedy story f
 | token at position 255 | 3.9 M (attention grows with the context) |
 | mean over 256 tokens | 3.0 M |
 
-The calculator runs OS code at about 45 M instructions/s (measured with the emulator against the real calculator), which would
-make it **about 15 tokens/s** (up to 40 at the full 118 MHz). The add-in adds a screen
-update per token. Flash wait states for the 266 KB of weights read per token are not
-modelled, so the real calculator will tell.
+The calculator runs OS code at about 45 M instructions/s (measured with the emulator against
+the real calculator), which would make it **about 15 tokens/s** (up to 40 at the full
+118 MHz).
+
+The whole add-in on the real OS 3.60 in the emulator, at 70 M instructions/s, shows
+24.5 tokens/s at token 139 and 20.4 at token 248, screen update included. Scaled to
+45 M/s that is **13 to 16 tokens/s**, so drawing each token costs little. Flash wait states
+for the 266 KB of weights read per token are not modelled, so the calculator will tell.
 
 The matmul inner loop is 6 instructions per multiply-accumulate (`mov.w`, `mov.b`, `mul.l`,
 `sts`, `add`, `dt`/`bf.s`). The SH's `mac.w @Rm+,@Rn+` would do it in one, with the weights
@@ -53,12 +62,13 @@ stored as int16 (532 KB in the add-in): the obvious next step if it needs to be 
 
 ## Building
 
-With the fxSDK 2.11 / gint 2.11 toolchain (GCC 14.1), for example the Docker image of
-[fxprgm/cg-toolchain](https://github.com/fxprgm/cg-toolchain):
+With the fxSDK 2.11 / gint 2.11 toolchain (GCC 14.1). Ours comes either prebuilt (the
+private fxprgm/cg-toolchain, unpacked into `~/.local`) or from the Docker image of
+casio-cg50's `tools/fxsdk-docker`:
 
 ```sh
 python convert.py      # downloads stories260K.bin + tok512.bin, writes src/model_data.[ch]
-fxsdk build-cg         # TinyLM.g3a; in Docker:
+fxsdk build-cg         # TinyLM.g3a; or in Docker:
 docker run --rm -v "$PWD:/work" fxsdk:latest fxsdk build-cg
 ```
 
@@ -86,13 +96,14 @@ python check.py host   # PC part only
    (`../casio-cg50` or `../cg50`, or `CG50_EMU`); without `sh-elf-gcc` on the PATH it
    compiles in Docker (`FXSDK_IMAGE`, default `fxsdk:latest`).
 
-The add-in itself, in that emulator on the real OS (needs your own 32 MB flash dump and its
-save-state): its C47 probe installs and launches any add-in, presses keys and saves
-screenshots. From the casio-cg50 checkout:
+The add-in itself, in that emulator on the real OS: its C47 probe installs and launches any
+add-in, presses keys and saves the screen to `$TMPDIR/cg50_c47_NN.png`. It needs your own
+32 MB flash image and its save-state (`CG50_FLASH`, `CG50_STATE`; by default casio-cg50's
+`os/flash_dump/`). From the casio-cg50 checkout, a whole story takes `wait:16`:
 
 ```sh
-C47_G3A=../../tinylm-cg/TinyLM.g3a C47_KEYS="shot,EXE,wait:20,shot" \
-  go -C emu_go test -tags probe -run TestC47 -count=1 -v .
+C47_G3A=../../tinylm-cg/TinyLM.g3a C47_KEYS="shot,EXE,wait:4,shot,wait:12,shot" \
+  go -C emu_go test -tags probe -run 'TestC47$' -count=1 -v .
 ```
 
 ## Using it
@@ -101,7 +112,8 @@ C47_G3A=../../tinylm-cg/TinyLM.g3a C47_KEYS="shot,EXE,wait:20,shot" \
   log = b, ... 0 = z). SHIFT makes the next letter a capital; [.] is a space, [×10^x] a
   full stop, [(−)] a comma; DEL erases, AC clears.
 * F1 changes the temperature: 0 (always the same story), 0.5, 0.8 (default), 1.0.
-* EXE writes; EXIT stops. Afterwards EXE writes another story from the same start.
+* EXE writes; EXIT stops. Afterwards EXE writes another story from the same start. A story
+  ends when the model ends it ("the end") or after 256 tokens ("256 tokens: full").
 * An empty prompt lets the model start on its own (it nearly always picks "Once upon a time").
 
 ## Licence

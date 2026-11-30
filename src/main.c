@@ -106,7 +106,7 @@ static uint32_t now_ticks(void)
     return ((t.hours * 60 + t.minutes) * 60 + t.seconds) * 128 + t.ticks;
 }
 
-/* Returns 1 if stopped with EXIT */
+/* Returns 0 at the model's end of story, 1 if stopped with EXIT, 2 when the context is full */
 static int write_story(const char *prompt, uint32_t *rng)
 {
     static int toks[TLM_SEQ];
@@ -140,7 +140,7 @@ static int write_story(const char *prompt, uint32_t *rng)
         if (stopped)
             break;
     }
-    return stopped;
+    return stopped ? 1 : pos >= TLM_SEQ - 1 ? 2 : 0;
 }
 
 int main(void)
@@ -172,9 +172,9 @@ int main(void)
         int c = key_letter(ev.key);
         if (ev.key == KEY_EXE) {
             for (;;) {
-                int stopped = write_story(prompt, &rng);
+                int end = write_story(prompt, &rng);
                 dclear(C_WHITE);
-                header(stopped ? "stopped" : "the end");
+                header(end == 1 ? "stopped" : end == 2 ? "256 tokens: full" : "the end");
                 draw_story();
                 footer("[EXE] another story   [EXIT] change the start");
                 dupdate();
