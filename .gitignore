@@ -1,0 +1,10 @@
+# the downloaded checkpoint and everything generated from it (convert.py)
+/model/
+/src/model_data.c
+/src/model_data.h
+# builds
+/build-bench/
+/build-cg/
+/build-fx/
+*.g3a
+__pycache__/
