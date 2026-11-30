@@ -67,6 +67,8 @@ The matmul inner loop is 6 instructions per multiply-accumulate (`mov.w`, `mov.b
 `sts`, `add`, `dt`/`bf.s`). The SH's `mac.w @Rm+,@Rn+` would do it in one, with the weights
 stored as int16 (532 KB in the add-in): the obvious next step if it needs to be faster.
 
+Plans, a bigger model trained for the calculator first: [TODO.md](TODO.md).
+
 ## Building
 
 With the fxSDK 2.11 / gint 2.11 toolchain (GCC 14.1). Ours comes either prebuilt (the
